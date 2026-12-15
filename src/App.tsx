@@ -3195,13 +3195,10 @@ Return JSON with:
           normRatePct = Math.round(normRate * 100);
 
           if (totalBadHoles === 0 || suspHolesTotal < 2 || normHolesTotal < 2) {
-            sandbaggerIndex = 1.0;
+            sandbaggerIndex = 0.0;
           } else {
-            const rateGap = Math.max(0, suspRate - normRate);
-            const gapRatio = Math.min(1, rateGap / 0.5);
-            const confidence = Math.min(1, totalBadHoles / 3);
-            const sbRaw = gapRatio * confidence * 100;
-            sandbaggerIndex = Math.round((1 + (sbRaw / 100) * 9) * 10) / 10;
+            const ratio = suspRate / Math.max(normRate, 0.05);
+            sandbaggerIndex = Math.round(ratio * 10) / 10;
           }
         }
 
@@ -4983,9 +4980,9 @@ Return JSON with:
                           label: 'Sandbagger Index',
                           align: 'text-center',
                           hasHelp: true,
-                          helpTitle: 'Sandbagger Index (1.0–10.0)',
-                          helpBody: 'Compares your bad-hole rate when Partner has Net Par+ or on H7–9 of a good round vs. your bad-hole rate on all other holes (scaled to your avg: +1 for 0–8 HCP, +2 for 9–18, +3 for 19+). Sucking everywhere = 1.0.',
-                          tip: 'Sandbagger Index (1.0–10.0): Bad-hole rate in safe/late spots vs. normal holes.',
+                          helpTitle: 'Sandbagger Index (Xx)',
+                          helpBody: 'How many times more often a player blows up when Partner has Net Par+ or on H7–9 of a good round vs. normal holes (scaled: +1 for 0–8 HCP, +2 for 9–18, +3 for 19+). ≤1.0x = Green, 1.1–1.2x = White, >1.2x = Red.',
+                          tip: 'Sandbagger Index (Xx): How much more often a player blows up in safe/late spots vs. normal holes.',
                         },
                         { key: 'overallNetToPar', label: 'Score', align: 'text-right', tip: 'Cumulative league net score to par (with gross score to par below)' },
                         { key: 'roundsPlayed', label: 'Rounds', align: 'text-center', tip: 'Total 9-hole rounds played in the selected scope' },
@@ -5097,20 +5094,20 @@ Return JSON with:
                                 <div>
                                   <span
                                     className={`inline-flex items-center justify-center px-2 py-0.5 rounded-md font-extrabold text-xs border ${
-                                      row.sandbaggerIndex >= 6.5
+                                      row.sandbaggerIndex > 1.2 && row.totalBadHoles >= 3
                                         ? 'bg-red-100 text-red-700 border-red-200'
-                                        : row.sandbaggerIndex >= 3.5
-                                        ? 'bg-white text-slate-700 border-slate-200'
-                                        : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                        : row.sandbaggerIndex <= 1.0
+                                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                        : 'bg-white text-slate-700 border-slate-200'
                                     }`}
                                   >
-                                    {row.sandbaggerIndex.toFixed(1)}
+                                    {row.sandbaggerIndex.toFixed(1)}x
                                   </span>
-                                  <div className="text-[10px] text-slate-500 mt-0.5">
-                                    {row.suspHolesTotal >= 2 && row.normHolesTotal >= 2
-                                      ? `${row.suspRatePct}% vs ${row.normRatePct}%`
-                                      : 'need data'}
-                                  </div>
+                                  {row.suspHolesTotal < 2 || row.normHolesTotal < 2 ? (
+                                    <div className="text-[10px] text-slate-400 mt-0.5">need data</div>
+                                  ) : row.totalBadHoles > 0 && row.totalBadHoles < 3 ? (
+                                    <div className="text-[10px] text-slate-400 mt-0.5">low sample</div>
+                                  ) : null}
                                 </div>
                               ) : (
                                 <span className="text-slate-300">—</span>
