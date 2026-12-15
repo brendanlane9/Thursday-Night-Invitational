@@ -2188,18 +2188,12 @@ Return JSON with:
           if (existing) {
             const existingGrossArr = (existing.grossScores || []).slice(0, holeCount).map((n) => Number(n) || 0);
             const newGrossArr = roundDoc.grossScores.slice(0, holeCount).map((n) => Number(n) || 0);
-            const existingWhiteArr = (existing.whiteDots || []).slice(0, holeCount).map((n) => Number(n) || 0);
-            const newWhiteArr = roundDoc.whiteDots.slice(0, holeCount).map((n) => Number(n) || 0);
             const existingGross = existingGrossArr.reduce((a, b) => a + b, 0);
             const holeDiffs = canonicalHoles.map((h, hIdx) => ({
               holeNumber: h.number,
               exGross: existingGrossArr[hIdx] ?? 0,
               nwGross: newGrossArr[hIdx] ?? 0,
-              exDots: existingWhiteArr[hIdx] ?? 0,
-              nwDots: newWhiteArr[hIdx] ?? 0,
-              changed:
-                (existingGrossArr[hIdx] ?? 0) !== (newGrossArr[hIdx] ?? 0) ||
-                (existingWhiteArr[hIdx] ?? 0) !== (newWhiteArr[hIdx] ?? 0),
+              changed: (existingGrossArr[hIdx] ?? 0) !== (newGrossArr[hIdx] ?? 0),
             }));
             const diffCount = holeDiffs.filter((d) => d.changed).length;
             duplicates.push({
@@ -2221,6 +2215,12 @@ Return JSON with:
               selected: false,
             });
           } else {
+            const newGrossArr = roundDoc.grossScores.slice(0, holeCount).map((n) => Number(n) || 0);
+            const holeDiffs = canonicalHoles.map((h, hIdx) => ({
+              holeNumber: h.number,
+              nwGross: newGrossArr[hIdx] ?? 0,
+              changed: false,
+            }));
             reviewRows.push({
               docId,
               playerName: roundDoc.playerName,
@@ -2228,6 +2228,9 @@ Return JSON with:
               isExisting: false,
               existingGross: null,
               newGross,
+              holeDiffs,
+              diffCount: 0,
+              expanded: false,
               selected: true,
             });
           }
@@ -6795,7 +6798,7 @@ Return JSON with:
                           </>
                         )}
                       </span>
-                      {row.isExisting && row.holeDiffs?.length > 0 && (
+                      {row.holeDiffs?.length > 0 && (
                         <button
                           type="button"
                           onClick={() =>
@@ -6812,12 +6815,12 @@ Return JSON with:
                           }
                           className="px-2 py-0.5 rounded bg-white border border-slate-300 hover:border-[#FF5500] text-[10px] font-bold text-[#1C232B]"
                         >
-                          {row.expanded ? 'Hide ▲' : 'Compare ▾'}
+                          {row.expanded ? 'Hide ▲' : row.isExisting ? 'Compare ▾' : 'Scores ▾'}
                         </button>
                       )}
                     </div>
                   </div>
-                  {row.isExisting && row.expanded && row.holeDiffs?.length > 0 && (
+                  {row.expanded && row.holeDiffs?.length > 0 && (
                     <div className="border-t border-slate-200 bg-white p-2 overflow-x-auto">
                       <table className="w-full text-center border-collapse font-mono text-[10px]">
                         <thead>
@@ -6834,18 +6837,19 @@ Return JSON with:
                           </tr>
                         </thead>
                         <tbody>
-                          <tr className="border-b border-slate-100 text-slate-600">
-                            <td className="py-1 px-1.5 text-left font-sans font-semibold">Existing</td>
-                            {row.holeDiffs.map((hd) => (
-                              <td
-                                key={hd.holeNumber}
-                                className={`py-1 px-1 ${hd.changed ? 'bg-amber-50 font-bold text-[#1C232B]' : ''}`}
-                              >
-                                {hd.exGross}
-                                {hd.exDots > 0 ? <span className="text-[8px] text-slate-400">•{hd.exDots}</span> : ''}
-                              </td>
-                            ))}
-                          </tr>
+                          {row.isExisting && (
+                            <tr className="border-b border-slate-100 text-slate-600">
+                              <td className="py-1 px-1.5 text-left font-sans font-semibold">Existing</td>
+                              {row.holeDiffs.map((hd) => (
+                                <td
+                                  key={hd.holeNumber}
+                                  className={`py-1 px-1 ${hd.changed ? 'bg-amber-50 font-bold text-[#1C232B]' : ''}`}
+                                >
+                                  {hd.exGross}
+                                </td>
+                              ))}
+                            </tr>
+                          )}
                           <tr className="text-[#1C232B]">
                             <td className="py-1 px-1.5 text-left font-sans font-semibold">New</td>
                             {row.holeDiffs.map((hd) => (
@@ -6856,7 +6860,6 @@ Return JSON with:
                                 }`}
                               >
                                 {hd.nwGross}
-                                {hd.nwDots > 0 ? <span className="text-[8px] text-slate-500">•{hd.nwDots}</span> : ''}
                               </td>
                             ))}
                           </tr>
