@@ -2133,6 +2133,7 @@ Return JSON with:
         const uploadedNames = [];
         const roundDocs = [];
         const duplicates = [];
+        const reviewRows = [];
 
         visionJson.players.forEach((rp, idx) => {
           const manualTeam =
@@ -2183,13 +2184,51 @@ Return JSON with:
               r.id === docId ||
               (!isGuest && Number(r.weekNumber) === finalWeekNum && r.playerId === roundDoc.playerId)
           );
+          const newGross = roundDoc.grossScores.reduce((a, b) => a + (Number(b) || 0), 0);
           if (existing) {
-            const existingGross = (existing.grossScores || []).reduce((a, b) => a + (Number(b) || 0), 0);
-            const newGross = roundDoc.grossScores.reduce((a, b) => a + (Number(b) || 0), 0);
+            const existingGrossArr = (existing.grossScores || []).slice(0, holeCount).map((n) => Number(n) || 0);
+            const newGrossArr = roundDoc.grossScores.slice(0, holeCount).map((n) => Number(n) || 0);
+            const existingWhiteArr = (existing.whiteDots || []).slice(0, holeCount).map((n) => Number(n) || 0);
+            const newWhiteArr = roundDoc.whiteDots.slice(0, holeCount).map((n) => Number(n) || 0);
+            const existingGross = existingGrossArr.reduce((a, b) => a + b, 0);
+            const holeDiffs = canonicalHoles.map((h, hIdx) => ({
+              holeNumber: h.number,
+              exGross: existingGrossArr[hIdx] ?? 0,
+              nwGross: newGrossArr[hIdx] ?? 0,
+              exDots: existingWhiteArr[hIdx] ?? 0,
+              nwDots: newWhiteArr[hIdx] ?? 0,
+              changed:
+                (existingGrossArr[hIdx] ?? 0) !== (newGrossArr[hIdx] ?? 0) ||
+                (existingWhiteArr[hIdx] ?? 0) !== (newWhiteArr[hIdx] ?? 0),
+            }));
+            const diffCount = holeDiffs.filter((d) => d.changed).length;
             duplicates.push({
+              docId,
               playerName: roundDoc.playerName,
               existingGross,
               newGross,
+            });
+            reviewRows.push({
+              docId,
+              playerName: roundDoc.playerName,
+              teamName: foundTeam?.name || '',
+              isExisting: true,
+              existingGross,
+              newGross,
+              holeDiffs,
+              diffCount,
+              expanded: false,
+              selected: false,
+            });
+          } else {
+            reviewRows.push({
+              docId,
+              playerName: roundDoc.playerName,
+              teamName: foundTeam?.name || '',
+              isExisting: false,
+              existingGross: null,
+              newGross,
+              selected: true,
             });
           }
         });
@@ -2207,6 +2246,7 @@ Return JSON with:
             roundDocs,
             summary,
             duplicates,
+            reviewRows,
           });
         } else {
           await commitParsedRounds(roundDocs, summary);
@@ -6681,7 +6721,7 @@ Return JSON with:
          ==================================================================== */}
       {pendingDuplicateUpload && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
@@ -6696,19 +6736,140 @@ Return JSON with:
               </div>
             </div>
 
-            <div className="space-y-1.5 bg-[#F4F6F9] border border-slate-200 rounded-xl p-3 text-xs">
-              {pendingDuplicateUpload.duplicates.map((d, i) => (
-                <div key={i} className="flex items-center justify-between">
-                  <span className="font-bold text-[#1C232B]">{d.playerName}</span>
-                  <span className="font-mono text-slate-600">
-                    Existing: {d.existingGross} → New: <strong className="text-[#FF5500]">{d.newGross}</strong>
-                  </span>
+            <div className="space-y-2 bg-[#F4F6F9] border border-slate-200 rounded-xl p-3 text-xs max-h-80 overflow-y-auto">
+              {(pendingDuplicateUpload.reviewRows || []).map((row) => (
+                <div
+                  key={row.docId}
+                  className={`rounded-lg border transition overflow-hidden ${
+                    row.selected
+                      ? 'bg-white border-[#FF5500]/50 shadow-2xs'
+                      : 'bg-slate-100/70 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 p-2">
+                    <label className="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(row.selected)}
+                        onChange={() =>
+                          setPendingDuplicateUpload((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  reviewRows: prev.reviewRows.map((r) =>
+                                    r.docId === row.docId ? { ...r, selected: !r.selected } : r
+                                  ),
+                                }
+                              : null
+                          )
+                        }
+                        className="rounded border-slate-300 text-[#FF5500] focus:ring-[#FF5500]"
+                      />
+                      <span className="font-bold text-[#1C232B] truncate">{row.playerName}</span>
+                      {!row.isExisting && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                          New
+                        </span>
+                      )}
+                      {row.isExisting && row.diffCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          {row.diffCount} hole diff{row.diffCount > 1 ? 's' : ''}
+                        </span>
+                      )}
+                      {row.isExisting && row.diffCount === 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                          Exact Match
+                        </span>
+                      )}
+                    </label>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-[11px] text-slate-600">
+                        {row.isExisting ? (
+                          <>
+                            {row.existingGross} →{' '}
+                            <strong className="text-[#FF5500]">{row.newGross}</strong>
+                          </>
+                        ) : (
+                          <>
+                            Gross: <strong className="text-[#1C232B]">{row.newGross}</strong>
+                          </>
+                        )}
+                      </span>
+                      {row.isExisting && row.holeDiffs?.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingDuplicateUpload((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    reviewRows: prev.reviewRows.map((r) =>
+                                      r.docId === row.docId ? { ...r, expanded: !r.expanded } : r
+                                    ),
+                                  }
+                                : null
+                            )
+                          }
+                          className="px-2 py-0.5 rounded bg-white border border-slate-300 hover:border-[#FF5500] text-[10px] font-bold text-[#1C232B]"
+                        >
+                          {row.expanded ? 'Hide ▲' : 'Compare ▾'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {row.isExisting && row.expanded && row.holeDiffs?.length > 0 && (
+                    <div className="border-t border-slate-200 bg-white p-2 overflow-x-auto">
+                      <table className="w-full text-center border-collapse font-mono text-[10px]">
+                        <thead>
+                          <tr className="text-slate-400 border-b border-slate-100">
+                            <th className="py-1 px-1.5 text-left font-sans">Hole</th>
+                            {row.holeDiffs.map((hd) => (
+                              <th
+                                key={hd.holeNumber}
+                                className={`py-1 px-1 ${hd.changed ? 'text-[#FF5500] font-extrabold' : ''}`}
+                              >
+                                H{hd.holeNumber}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-slate-100 text-slate-600">
+                            <td className="py-1 px-1.5 text-left font-sans font-semibold">Existing</td>
+                            {row.holeDiffs.map((hd) => (
+                              <td
+                                key={hd.holeNumber}
+                                className={`py-1 px-1 ${hd.changed ? 'bg-amber-50 font-bold text-[#1C232B]' : ''}`}
+                              >
+                                {hd.exGross}
+                                {hd.exDots > 0 ? <span className="text-[8px] text-slate-400">•{hd.exDots}</span> : ''}
+                              </td>
+                            ))}
+                          </tr>
+                          <tr className="text-[#1C232B]">
+                            <td className="py-1 px-1.5 text-left font-sans font-semibold">New</td>
+                            {row.holeDiffs.map((hd) => (
+                              <td
+                                key={hd.holeNumber}
+                                className={`py-1 px-1 ${
+                                  hd.changed ? 'bg-orange-100 font-extrabold text-[#FF5500]' : ''
+                                }`}
+                              >
+                                {hd.nwGross}
+                                {hd.nwDots > 0 ? <span className="text-[8px] text-slate-500">•{hd.nwDots}</span> : ''}
+                              </td>
+                            ))}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
 
             <p className="text-xs text-slate-500">
-              Do you want to override the existing round(s) with this new upload?
+              Select which players to upload. Unchecked existing players will keep their current scores.
             </p>
 
             <div className="flex justify-end gap-2 pt-1">
@@ -6718,16 +6879,35 @@ Return JSON with:
               >
                 Cancel
               </button>
-              <button
-                onClick={async () => {
-                  const payload = pendingDuplicateUpload;
-                  setPendingDuplicateUpload(null);
-                  await commitParsedRounds(payload.roundDocs, payload.summary);
-                }}
-                className="px-4 py-2 rounded-xl bg-[#FF5500] text-white text-xs font-bold hover:bg-[#E04B00]"
-              >
-                Re-upload &amp; Override
-              </button>
+              {(() => {
+                const selectedIds = new Set(
+                  (pendingDuplicateUpload.reviewRows || [])
+                    .filter((r) => r.selected)
+                    .map((r) => r.docId)
+                );
+                return (
+                  <button
+                    disabled={selectedIds.size === 0}
+                    onClick={async () => {
+                      const payload = pendingDuplicateUpload;
+                      const chosenDocs = payload.roundDocs.filter((rd) => selectedIds.has(rd.id));
+                      const chosenNames = (payload.reviewRows || [])
+                        .filter((r) => selectedIds.has(r.docId))
+                        .map((r) => (r.teamName ? `${r.playerName} (${r.teamName})` : r.playerName));
+                      setPendingDuplicateUpload(null);
+                      if (chosenDocs.length > 0) {
+                        await commitParsedRounds(chosenDocs, {
+                          ...payload.summary,
+                          players: chosenNames,
+                        });
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#FF5500] text-white text-xs font-bold hover:bg-[#E04B00] disabled:opacity-50"
+                  >
+                    Upload Selected ({selectedIds.size})
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
