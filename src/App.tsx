@@ -1363,7 +1363,7 @@ function GolfScoreShape({ score, par, size = 'md' }) {
 }
 
 function TrackmanDotBadge({ holeEval }) {
-  const { rawWhite, rawRed, statusReason, winnerPenaltyStripped } = holeEval;
+  const { rawWhite, rawRed, finalStroke, statusReason, winnerPenaltyStripped } = holeEval;
 
   if (!rawRed && rawWhite === 0) return <div className="h-3" />;
 
@@ -1378,14 +1378,13 @@ function TrackmanDotBadge({ holeEval }) {
     );
   }
 
-  const dotsCount = Math.min(rawWhite, 2);
+  const validCount = Math.max(0, Number(finalStroke) || 0);
+  const dotsCount = Math.min(rawWhite, 3);
   return (
     <div className="flex items-center gap-0.5 justify-end h-3">
       {Array.from({ length: dotsCount }).map((_, dIdx) => {
-        const isSecondDotCapped = dIdx >= 1;
-        const isFirstDotVoid =
-          dIdx === 0 && (statusReason === 'PAR3_VOID' || winnerPenaltyStripped);
-        const struck = isSecondDotCapped || isFirstDotVoid || statusReason === 'PAR3_VOID';
+        const struck =
+          dIdx >= validCount || statusReason === 'PAR3_VOID' || statusReason === 'NEW_JOINER_LOCKED';
         return (
           <span key={dIdx} className="relative inline-flex items-center justify-center">
             <span
@@ -1396,7 +1395,7 @@ function TrackmanDotBadge({ holeEval }) {
             {struck && (
               <span
                 className={`absolute w-3.5 h-[1.5px] -rotate-45 ${
-                  winnerPenaltyStripped && dIdx === 0 ? 'bg-amber-600' : 'bg-red-600'
+                  winnerPenaltyStripped && dIdx === validCount ? 'bg-amber-600' : 'bg-red-600'
                 }`}
               />
             )}
