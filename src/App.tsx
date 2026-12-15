@@ -249,7 +249,7 @@ const INITIAL_SCHEDULE = [
   },
   {
     weekNumber: 3,
-    playDate: '12/19/2026',
+    playDate: '12/10/2026',
     dayOfWeek: 'Thursday',
     pinLocation: 'Easy',
     wind: 'No Wind',
@@ -258,22 +258,22 @@ const INITIAL_SCHEDULE = [
     greenFirmness: 'Medium',
     greenStimp: '9',
     stage: 'REGULAR',
-    courseName: "The Cardinal at Saint John's Resort",
-    nineLabel: '18 Holes',
-    teeName: 'Cardinal',
-    ctpHole: '',
+    courseName: 'Valhalla Golf Club',
+    nineLabel: 'Back 9',
+    teeName: 'Green',
+    ctpHole: 14,
     ctpPlayerId: '',
     ctpDistance: '',
     holes: [
-      { number: 1, par: 4, strokeIndex: 7, yards: 400 },
-      { number: 2, par: 4, strokeIndex: 11, yards: 400 },
-      { number: 3, par: 4, strokeIndex: 13, yards: 400 },
-      { number: 4, par: 3, strokeIndex: 15, yards: 175 },
-      { number: 5, par: 5, strokeIndex: 3, yards: 520 },
-      { number: 6, par: 4, strokeIndex: 1, yards: 430 },
-      { number: 7, par: 3, strokeIndex: 17, yards: 165 },
-      { number: 8, par: 4, strokeIndex: 5, yards: 410 },
-      { number: 9, par: 5, strokeIndex: 9, yards: 530 },
+      { number: 10, par: 5, strokeIndex: 6, yards: 525 },
+      { number: 11, par: 3, strokeIndex: 16, yards: 175 },
+      { number: 12, par: 4, strokeIndex: 2, yards: 435 },
+      { number: 13, par: 4, strokeIndex: 14, yards: 400 },
+      { number: 14, par: 3, strokeIndex: 18, yards: 165 },
+      { number: 15, par: 4, strokeIndex: 10, yards: 410 },
+      { number: 16, par: 4, strokeIndex: 4, yards: 425 },
+      { number: 17, par: 4, strokeIndex: 8, yards: 410 },
+      { number: 18, par: 5, strokeIndex: 12, yards: 540 },
     ],
   },
   {
@@ -2102,32 +2102,8 @@ Return JSON with:
 
         const finalWeekNum = wkCfg.weekNumber;
         const holeCount = wkCfg.holes.length;
-        const canonicalHoles = wkCfg.holes.map((schedHole, idx) => {
-          const extHole = visionJson.holes?.[idx];
-          return {
-            number: extHole?.number || schedHole.number,
-            par: extHole?.par || schedHole.par,
-            strokeIndex: extHole?.strokeIndex || schedHole.strokeIndex,
-            yards: extHole?.yards || schedHole.yards,
-          };
-        });
-
-        // Auto-populate week holes in schedule on first scorecard upload for that week
-        if (!wkCfg.holesVerifiedFromUpload && visionJson.holes?.length > 0) {
-          const updatedSched = schedule.map((s) =>
-            s.weekNumber === finalWeekNum
-              ? { ...s, holes: canonicalHoles, holesVerifiedFromUpload: true }
-              : s
-          );
-          setSchedule(updatedSched);
-          if (db && user) {
-            await setDoc(
-              doc(db, 'artifacts', appId, 'public', 'data', 'league_config', seasonsMeta.activeSeasonId),
-              { schedule: updatedSched, updatedAt: Date.now() },
-              { merge: true }
-            );
-          }
-        }
+        // Screenshot uploads never alter schedule pars; use the week's scheduled holes as-is
+        const canonicalHoles = wkCfg.holes.map((schedHole) => ({ ...schedHole }));
 
         const now = Date.now();
         const uploadedNames = [];
@@ -2511,21 +2487,33 @@ Return JSON with:
 
         const finalWeekNum = wkCfg.weekNumber;
         importedWeeks.push(finalWeekNum);
-        const holeCount = wkCfg.holes.length;
-        const canonicalHoles = wkCfg.holes.map((schedHole, idx) => {
+        const targetHoleCount = rdObj.holes?.length > 0 ? rdObj.holes.length : wkCfg.holes.length;
+        const holeCount = targetHoleCount;
+        const canonicalHoles = Array.from({ length: targetHoleCount }, (_, idx) => {
+          const schedHole = wkCfg.holes[idx] || {};
           const extHole = rdObj.holes?.[idx];
           return {
-            number: extHole?.number || schedHole.number,
-            par: extHole?.par || schedHole.par,
-            strokeIndex: extHole?.strokeIndex || schedHole.strokeIndex,
-            yards: extHole?.yards || schedHole.yards,
+            number: extHole?.number || schedHole.number || idx + 1,
+            par: extHole?.par || schedHole.par || 4,
+            strokeIndex: extHole?.strokeIndex || schedHole.strokeIndex || 9,
+            yards: (extHole?.yards && extHole.yards > 0 ? extHole.yards : schedHole.yards) || 0,
           };
         });
 
         const ctpMatch = rdObj.ctpWinnerName
           ? deterministicMatchPlayer(rdObj.ctpWinnerName, teams)
           : null;
-        const shouldUpdateHoles = !wkCfg.holesVerifiedFromUpload && rdObj.holes?.length > 0;
+        const holesDifferFromSchedule =
+          rdObj.holes?.length > 0 &&
+          (rdObj.holes.length !== wkCfg.holes.length ||
+            canonicalHoles.some(
+              (ch, idx) =>
+                ch.number !== wkCfg.holes[idx]?.number ||
+                ch.par !== wkCfg.holes[idx]?.par ||
+                ch.strokeIndex !== wkCfg.holes[idx]?.strokeIndex
+            ));
+        const shouldUpdateHoles =
+          rdObj.holes?.length > 0 && (!wkCfg.holesVerifiedFromUpload || holesDifferFromSchedule);
         const shouldUpdateCtp = Boolean(ctpMatch?.playerId);
 
         if (shouldUpdateHoles || shouldUpdateCtp) {
