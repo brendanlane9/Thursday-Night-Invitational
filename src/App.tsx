@@ -1557,6 +1557,8 @@ export default function App() {
   // Upload State
   const [isIngesting, setIsIngesting] = useState(false);
   const [lastUploadSummary, setLastUploadSummary] = useState(null);
+  const [uploadTargetPlayerId, setUploadTargetPlayerId] = useState('');
+  const [uploadTargetWeek, setUploadTargetWeek] = useState('');
   const [pendingDuplicateUpload, setPendingDuplicateUpload] = useState(null);
   const [uploadResultModal, setUploadResultModal] = useState(null);
   const [toast, setToast] = useState(null);
@@ -2086,9 +2088,10 @@ Return JSON with:
           0
         );
 
-        const wkCfg =
-          matchCourseToWeek(visionJson.courseName, schedule) ||
-          schedule.find((s) => s.weekNumber === rosterMatch.weekNumber);
+        const wkCfg = uploadTargetWeek
+          ? schedule.find((s) => s.weekNumber === Number(uploadTargetWeek))
+          : matchCourseToWeek(visionJson.courseName, schedule) ||
+            schedule.find((s) => s.weekNumber === rosterMatch.weekNumber);
 
         if (!wkCfg) {
           throw new Error(
@@ -2131,21 +2134,29 @@ Return JSON with:
         const duplicates = [];
 
         visionJson.players.forEach((rp, idx) => {
+          const manualTeam =
+            uploadTargetPlayerId && idx === 0
+              ? teams.find((t) => t.players.some((p) => p.id === uploadTargetPlayerId))
+              : null;
+          const manualPlayer = manualTeam?.players.find((p) => p.id === uploadTargetPlayerId) || null;
+
           const m = rosterMatch.matches[idx];
-          const isGuest = !m || m.isGuest || !m.playerId;
-          const foundTeam = !isGuest ? teams.find((t) => t.id === m.teamId) : null;
-          const foundPlayer = foundTeam?.players.find((p) => p.id === m.playerId);
+          const resolvedPlayerId = manualPlayer ? manualPlayer.id : m?.playerId;
+          const resolvedTeamId = manualTeam ? manualTeam.id : m?.teamId;
+          const isGuest = !manualPlayer && (!m || m.isGuest || !resolvedPlayerId);
+          const foundTeam = !isGuest ? (manualTeam || teams.find((t) => t.id === resolvedTeamId)) : null;
+          const foundPlayer = manualPlayer || foundTeam?.players.find((p) => p.id === resolvedPlayerId);
 
           const seasonPrefix = seasonsMeta.activeSeasonId === 'season_2026' ? '' : `${seasonsMeta.activeSeasonId}_`;
           const docId = isGuest
             ? `${seasonPrefix}w${finalWeekNum}_guest_${normalizeHandle(rp.screenName || `g${idx}`)}`
-            : `${seasonPrefix}w${finalWeekNum}_${m.playerId}`;
+            : `${seasonPrefix}w${finalWeekNum}_${resolvedPlayerId}`;
 
           const roundDoc = {
             id: docId,
             weekNumber: finalWeekNum,
-            playerId: isGuest ? docId : m.playerId,
-            teamId: isGuest ? '' : m.teamId,
+            playerId: isGuest ? docId : resolvedPlayerId,
+            teamId: isGuest ? '' : resolvedTeamId,
             playerName: foundPlayer ? foundPlayer.name : rp.screenName,
             screenName: rp.screenName,
             trackmanHcp: rp.trackmanHcp || (foundPlayer ? `HCP ${foundPlayer.hcp}` : 'Guest'),
@@ -2154,6 +2165,7 @@ Return JSON with:
             grossScores: rp.grossScores.slice(0, holeCount),
             whiteDots: rp.whiteDots.slice(0, holeCount),
             redDots: rp.redDots.slice(0, holeCount).map(Boolean),
+            sourceType: 'scorecard_upload',
             isGuest,
             isNewJoinerLocked: Boolean(foundPlayer?.isNewJoinerLocked),
             seasonId: seasonsMeta.activeSeasonId,
@@ -2419,6 +2431,7 @@ Return JSON with:
       let schedChanged = false;
       let lastSummary = null;
       let preservedOverridesCount = 0;
+      let preservedUploadsCount = 0;
       const importedWeeks = [];
 
       validRounds.forEach((rdObj, rIdx) => {
@@ -2477,6 +2490,10 @@ Return JSON with:
             : `${seasonPrefix}w${finalWeekNum}_${det.playerId}`;
 
           const existing = playerRounds.find((r) => r.id === docId);
+          if (existing?.sourceType === 'scorecard_upload') {
+            preservedUploadsCount += 1;
+            return;
+          }
           const existingOverrides = Array.isArray(existing?.overriddenHoles)
             ? existing.overriddenHoles.slice(0, holeCount)
             : Array(holeCount).fill(false);
@@ -2532,7 +2549,12 @@ Return JSON with:
       });
 
       if (allRoundDocs.length === 0) {
-        triggerToast('Could not match any imported TrackMan rounds to a scheduled week.', 'error');
+        if (preservedUploadsCount > 0) {
+          setPortalImportText('');
+          triggerToast(`Skipped ${preservedUploadsCount} round(s) — manual scorecard uploads are protected from TrackMan sync.`);
+        } else {
+          triggerToast('Could not match any imported TrackMan rounds to a scheduled week.', 'error');
+        }
         return;
       }
 
@@ -2549,11 +2571,14 @@ Return JSON with:
 
       await commitParsedRounds(allRoundDocs, lastSummary);
       setPortalImportText('');
-      if (importedWeeks.length > 1 || preservedOverridesCount > 0) {
+      if (importedWeeks.length > 1 || preservedOverridesCount > 0 || preservedUploadsCount > 0) {
         const uniqueWks = [...new Set(importedWeeks)].map((w) => `W${w}`).join(', ');
+        const notes = [];
+        if (preservedOverridesCount > 0) notes.push(`kept ${preservedOverridesCount} hole override(s)`);
+        if (preservedUploadsCount > 0) notes.push(`preserved ${preservedUploadsCount} manual upload(s)`);
         triggerToast(
           `Imported ${allRoundDocs.length} scorecards (${uniqueWks})${
-            preservedOverridesCount > 0 ? ` • Kept ${preservedOverridesCount} commissioner hole override(s)` : ''
+            notes.length ? ` • ${notes.join(', ')}` : ''
           }.`
         );
       }
@@ -3523,6 +3548,7 @@ Return JSON with:
             <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto max-w-full">
               {[
                 { id: 'standings', label: 'Standings & Scores', icon: Trophy },
+                { id: 'upload', label: 'Upload', icon: Upload },
                 { id: 'schedule', label: 'Schedule', icon: Calendar },
                 { id: 'stats', label: 'Player Stats', icon: BarChart3 },
                 { id: 'rules', label: 'Rules & Payouts', icon: BookOpen },
@@ -3574,15 +3600,54 @@ Return JSON with:
             TAB 1: PURE UPLOAD BUTTON (NO EXPLANATORY TEXT OR RULES)
            ================================================================ */}
         {activeTab === 'upload' && (
-          <div className="min-h-[68vh] flex flex-col items-center justify-center gap-5">
-            <div className="bg-white border border-slate-200 rounded-2xl px-6 py-4 shadow-xs max-w-md w-full flex justify-center">
-              <img
-                src={LEAGUE_LOGO_SRC}
-                alt="Thursday Night Invitational — Sponsored by Sip of Sunshine"
-                className="max-h-44 w-auto object-contain"
-              />
-            </div>
-            <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+          <div className="min-h-[62vh] flex flex-col items-center justify-center gap-5">
+            <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
+              <div className="text-center space-y-1">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#1C232B]">
+                  Upload Scorecard Screenshot
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Forgot to join the TrackMan tournament? Pick your name &amp; week below so your round links to you and stays protected from future TrackMan syncs.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Player
+                  </label>
+                  <select
+                    value={uploadTargetPlayerId}
+                    onChange={(e) => setUploadTargetPlayerId(e.target.value)}
+                    className="w-full bg-[#F4F6F9] border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1C232B] focus:outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="">Auto-Detect from Image</option>
+                    {[...allLeaguePlayersFlat]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((pl) => (
+                        <option key={pl.id} value={pl.id}>
+                          {pl.name} ({pl.teamName})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Week
+                  </label>
+                  <select
+                    value={uploadTargetWeek}
+                    onChange={(e) => setUploadTargetWeek(e.target.value)}
+                    className="w-full bg-[#F4F6F9] border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1C232B] focus:outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="">Auto-Detect from Course</option>
+                    {schedule.map((s) => (
+                      <option key={s.weekNumber} value={s.weekNumber}>
+                        Week {s.weekNumber} — {s.courseName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               {isViewingPastSeason ? (
                 <div className="text-center space-y-3 py-4">
                   <div className="text-sm font-extrabold text-[#1C232B]">
