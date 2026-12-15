@@ -1318,13 +1318,15 @@ function CrossedClubsIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-function GolfScoreShape({ score, par }) {
+function GolfScoreShape({ score, par, size = 'md' }) {
   const diff = score - par;
+  const dim = size === 'sm' ? 'w-5 h-5 text-[10px]' : 'w-7 h-7 text-xs';
+  const pad = size === 'sm' ? 'p-[1.5px]' : 'p-[2px]';
 
   if (diff <= -2) {
     return (
-      <div className="w-7 h-7 rounded-full border-2 border-[#FF5500] p-[2px] flex items-center justify-center bg-orange-50">
-        <div className="w-full h-full rounded-full border border-[#FF5500] text-[#FF5500] font-extrabold font-mono text-xs flex items-center justify-center">
+      <div className={`${dim} rounded-full border-2 border-emerald-600 ${pad} flex items-center justify-center bg-emerald-50`}>
+        <div className="w-full h-full rounded-full border border-emerald-600 text-emerald-700 font-extrabold font-mono flex items-center justify-center leading-none">
           {score}
         </div>
       </div>
@@ -1332,28 +1334,28 @@ function GolfScoreShape({ score, par }) {
   }
   if (diff === -1) {
     return (
-      <div className="w-7 h-7 rounded-full border-2 border-[#FF5500] text-[#FF5500] bg-orange-50 font-bold font-mono text-xs flex items-center justify-center">
+      <div className={`${dim} rounded-full border-2 border-emerald-600 text-emerald-700 bg-emerald-50 font-bold font-mono flex items-center justify-center leading-none`}>
         {score}
       </div>
     );
   }
   if (diff === 0) {
     return (
-      <div className="w-7 h-7 text-[#1C232B] font-bold font-mono text-xs flex items-center justify-center">
+      <div className={`${dim} text-[#1C232B] font-bold font-mono flex items-center justify-center leading-none`}>
         {score}
       </div>
     );
   }
   if (diff === 1) {
     return (
-      <div className="w-7 h-7 rounded-[3px] border border-slate-400 text-slate-700 font-semibold font-mono text-xs flex items-center justify-center bg-white">
+      <div className={`${dim} rounded-[3px] border border-slate-400 text-slate-700 font-semibold font-mono flex items-center justify-center bg-white leading-none`}>
         {score}
       </div>
     );
   }
   return (
-    <div className="w-7 h-7 rounded-[4px] border border-slate-400 p-[2px] flex items-center justify-center bg-white">
-      <div className="w-full h-full rounded-[2px] border border-slate-400 text-slate-700 font-semibold font-mono text-xs flex items-center justify-center">
+    <div className={`${dim} rounded-[4px] border border-slate-400 ${pad} flex items-center justify-center bg-white`}>
+      <div className="w-full h-full rounded-[2px] border border-slate-400 text-slate-700 font-semibold font-mono flex items-center justify-center leading-none">
         {score}
       </div>
     </div>
@@ -4013,82 +4015,168 @@ Return JSON with:
                                               )}
                                             </div>
 
-                                            {[
-                                              { evalObj: tr.p1Eval, role: 'P1' },
-                                              { evalObj: tr.p2Eval, role: 'P2' },
-                                            ]
-                                              .filter((x) => x.evalObj)
-                                              .map(({ evalObj, role }) => (
-                                                <div
-                                                  key={evalObj.playerId}
-                                                  className="bg-[#F4F6F9] rounded-lg border border-slate-200 p-2.5 grid grid-cols-12 items-center gap-2"
-                                                >
-                                                  <div className="col-span-12 md:col-span-3">
-                                                    <div className="text-xs font-bold text-[#1C232B]">
-                                                      {evalObj.playerName}{' '}
-                                                      <span className="text-slate-400 font-mono font-normal">
-                                                        ({evalObj.trackmanHcp})
-                                                      </span>
-                                                    </div>
-                                                    <div className="text-[11px] font-mono text-slate-600">
-                                                      Gross {evalObj.totalGross} • Net{' '}
-                                                      <strong className="text-[#FF5500]">
-                                                        {evalObj.totalLeagueNet}
-                                                      </strong>
-                                                    </div>
-                                                  </div>
+                                            {(() => {
+                                              const playerRows = [
+                                                { evalObj: tr.p1Eval, role: 'P1' },
+                                                { evalObj: tr.p2Eval, role: 'P2' },
+                                              ].filter((x) => x.evalObj);
+                                              const headerHoles = tr.holes?.length
+                                                ? tr.holes
+                                                : (playerRows[0]?.evalObj?.holes || []).map((h) => ({
+                                                    holeNumber: h.holeNumber,
+                                                    par: h.par,
+                                                  }));
 
-                                                  <div className="col-span-12 md:col-span-9 grid grid-cols-3 sm:grid-cols-9 gap-1.5">
-                                                    {evalObj.holes.map((hEval, hIdx) => {
-                                                      const combHole = tr.holes?.[hIdx];
-                                                      const carried =
-                                                        combHole &&
-                                                        (combHole.carrier === role || combHole.carrier === 'TIE');
-                                                      return (
-                                                        <div
-                                                          key={hEval.holeNumber}
-                                                          title={hEval.isOverridden ? 'Score overridden by Commissioner' : undefined}
-                                                          className={`flex flex-col items-center p-1 rounded border ${
-                                                            hEval.isOverridden
-                                                              ? 'bg-red-50 border-red-300 ring-1 ring-red-200'
-                                                              : carried
-                                                              ? 'bg-orange-50/50 border-orange-200'
-                                                              : 'bg-white border-slate-200/80'
-                                                          }`}
-                                                        >
-                                                          <div className="w-full flex items-center justify-between px-0.5">
-                                                            <span
-                                                              className={`text-[9px] font-mono ${
-                                                                hEval.isOverridden ? 'text-red-700 font-bold' : 'text-slate-500'
-                                                              }`}
-                                                            >
-                                                              H{hEval.holeNumber}
-                                                            </span>
-                                                            <div className="flex items-center gap-0.5">
-                                                              {hEval.isOverridden && (
-                                                                <span className="text-[8px] font-extrabold px-1 rounded bg-red-100 text-red-700">
-                                                                  OVR
+                                              return (
+                                                <div className="space-y-1.5">
+                                                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                                                    <table className="w-full text-center border-collapse min-w-[680px] text-xs">
+                                                      <thead>
+                                                        <tr className="bg-[#1C232B] text-white text-[10px] font-mono">
+                                                          <th className="py-1.5 px-2.5 text-left font-sans font-bold min-w-[130px] sticky left-0 bg-[#1C232B] z-10">
+                                                            Player
+                                                          </th>
+                                                          {headerHoles.map((hh) => (
+                                                            <th key={hh.holeNumber} className="py-1.5 px-1 min-w-[56px]">
+                                                              <div className="font-bold">H{hh.holeNumber}</div>
+                                                              <div className="text-[9px] text-slate-300 font-normal">
+                                                                Par {hh.par}
+                                                              </div>
+                                                            </th>
+                                                          ))}
+                                                          <th className="py-1.5 px-2.5 text-right font-sans font-bold min-w-[82px]">
+                                                            Total
+                                                          </th>
+                                                        </tr>
+                                                      </thead>
+                                                      <tbody className="divide-y divide-slate-200">
+                                                        {playerRows.map(({ evalObj, role }) => (
+                                                          <tr key={evalObj.playerId} className="bg-white">
+                                                            <td className="py-2 px-2.5 text-left sticky left-0 bg-white z-10 border-r border-slate-200">
+                                                              <div className="font-bold text-xs text-[#1C232B] truncate max-w-[140px]">
+                                                                {evalObj.playerName}
+                                                              </div>
+                                                              <div className="text-[10px] font-mono text-slate-500">
+                                                                Gr {evalObj.totalGross} •{' '}
+                                                                <span className="font-bold text-[#FF5500]">
+                                                                  Net {evalObj.totalLeagueNet}
                                                                 </span>
-                                                              )}
-                                                              <TrackmanDotBadge holeEval={hEval} />
-                                                            </div>
-                                                          </div>
-                                                          <div className="my-1">
-                                                            <GolfScoreShape
-                                                              score={hEval.gross}
-                                                              par={hEval.par}
-                                                              isCarrier={Boolean(carried)}
-                                                            />
-                                                          </div>
-                                                          <div className="text-[10px] font-mono font-bold text-slate-700">
-                                                            Net {hEval.leagueNet}
-                                                          </div>
-                                                        </div>
-                                                      );
-                                                    })}
+                                                              </div>
+                                                            </td>
+                                                            {evalObj.holes.map((hEval, hIdx) => {
+                                                              const combHole = tr.holes?.[hIdx];
+                                                              const carried =
+                                                                combHole &&
+                                                                (combHole.carrier === role || combHole.carrier === 'TIE');
+                                                              const netDiff = hEval.leagueNet - hEval.par;
+                                                              return (
+                                                                <td
+                                                                  key={hEval.holeNumber}
+                                                                  title={
+                                                                    hEval.isOverridden
+                                                                      ? 'Score overridden by Commissioner'
+                                                                      : carried
+                                                                      ? 'Counted toward Team Best Ball'
+                                                                      : 'Not counted'
+                                                                  }
+                                                                  className={`p-1 border-r border-slate-100 align-middle transition ${
+                                                                    hEval.isOverridden
+                                                                      ? 'bg-red-50 ring-2 ring-inset ring-red-400'
+                                                                      : carried
+                                                                      ? 'bg-orange-50/90 ring-2 ring-inset ring-[#FF5500]'
+                                                                      : 'bg-slate-50/60 opacity-50'
+                                                                  }`}
+                                                                >
+                                                                  <div className="flex flex-col items-center gap-0.5">
+                                                                    <div className="w-full flex items-center justify-between px-0.5 h-3">
+                                                                      {hEval.isOverridden ? (
+                                                                        <span className="text-[8px] font-extrabold px-1 rounded bg-red-100 text-red-700">
+                                                                          OVR
+                                                                        </span>
+                                                                      ) : carried ? (
+                                                                        <span className="text-[9px] font-black text-[#FF5500] leading-none">
+                                                                          ★
+                                                                        </span>
+                                                                      ) : (
+                                                                        <span />
+                                                                      )}
+                                                                      <TrackmanDotBadge holeEval={hEval} />
+                                                                    </div>
+                                                                    <GolfScoreShape
+                                                                      score={hEval.gross}
+                                                                      par={hEval.par}
+                                                                    />
+                                                                    {hEval.leagueNet !== hEval.gross ? (
+                                                                      <div className="flex items-center gap-0.5 mt-0.5">
+                                                                        <span className="font-mono text-[9px] font-bold text-slate-500">
+                                                                          Net
+                                                                        </span>
+                                                                        <GolfScoreShape
+                                                                          score={hEval.leagueNet}
+                                                                          par={hEval.par}
+                                                                          size="sm"
+                                                                        />
+                                                                      </div>
+                                                                    ) : (
+                                                                      <div className="h-5" />
+                                                                    )}
+                                                                  </div>
+                                                                </td>
+                                                              );
+                                                            })}
+                                                            <td className="py-2 px-2.5 text-right font-mono bg-slate-50/70">
+                                                              <div className="text-[11px] text-slate-500">
+                                                                Gr {evalObj.totalGross}
+                                                              </div>
+                                                              <div className="text-xs font-extrabold text-[#1C232B]">
+                                                                Net {evalObj.totalLeagueNet}
+                                                              </div>
+                                                            </td>
+                                                          </tr>
+                                                        ))}
+                                                        {tr.status === 'COMPLETE' && tr.holes?.length > 0 && (
+                                                          <tr className="bg-[#FFF7ED] border-t-2 border-orange-200">
+                                                            <td className="py-1.5 px-2.5 text-left font-extrabold text-[11px] text-[#1C232B] sticky left-0 bg-[#FFF7ED] z-10 border-r border-orange-200">
+                                                              Team Best Ball
+                                                            </td>
+                                                            {tr.holes.map((ch) => (
+                                                              <td
+                                                                key={ch.holeNumber}
+                                                                className="py-1.5 px-1 border-r border-orange-100 font-mono"
+                                                              >
+                                                                <div className="flex justify-center">
+                                                                  <GolfScoreShape
+                                                                    score={ch.bestLeagueNet}
+                                                                    par={ch.par}
+                                                                  />
+                                                                </div>
+                                                              </td>
+                                                            ))}
+                                                            <td className="py-1.5 px-2.5 text-right font-mono font-extrabold text-xs text-[#FF5500]">
+                                                              {tr.bestBallNet} ({formatToPar(tr.bestBallToPar, scoreNotation)})
+                                                            </td>
+                                                          </tr>
+                                                        )}
+                                                      </tbody>
+                                                    </table>
+                                                  </div>
+                                                  <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 px-1">
+                                                    <span>
+                                                      <strong className="text-[#FF5500]">★ Orange Cell</strong> = Counted Ball
+                                                    </span>
+                                                    <span>
+                                                      <strong className="text-emerald-700">Circle</strong> = Birdie/Eagle
+                                                    </span>
+                                                    <span>
+                                                      <strong className="text-[#1C232B]">Plain</strong> = Par
+                                                    </span>
+                                                    <span>
+                                                      <strong className="text-slate-700">Box</strong> = Bogey+
+                                                    </span>
                                                   </div>
                                                 </div>
-                                              ))}
+                                              );
+                                            })()}
                                           </div>
                                         );
                                       })}
