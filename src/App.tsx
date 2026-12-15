@@ -4083,8 +4083,8 @@ Return JSON with:
                                                                     hEval.isOverridden
                                                                       ? 'bg-red-50 ring-2 ring-inset ring-red-400'
                                                                       : carried
-                                                                      ? 'bg-orange-50/90 ring-2 ring-inset ring-[#FF5500]'
-                                                                      : 'bg-slate-50/60 opacity-50'
+                                                                      ? 'bg-white'
+                                                                      : 'bg-slate-50/70 opacity-45'
                                                                   }`}
                                                                 >
                                                                   <div className="flex flex-col items-center gap-0.5">
@@ -4092,10 +4092,6 @@ Return JSON with:
                                                                       {hEval.isOverridden ? (
                                                                         <span className="text-[8px] font-extrabold px-1 rounded bg-red-100 text-red-700">
                                                                           OVR
-                                                                        </span>
-                                                                      ) : carried ? (
-                                                                        <span className="text-[9px] font-black text-[#FF5500] leading-none">
-                                                                          ★
                                                                         </span>
                                                                       ) : (
                                                                         <span />
@@ -4135,14 +4131,14 @@ Return JSON with:
                                                           </tr>
                                                         ))}
                                                         {tr.status === 'COMPLETE' && tr.holes?.length > 0 && (
-                                                          <tr className="bg-[#FFF7ED] border-t-2 border-orange-200">
-                                                            <td className="py-1.5 px-2.5 text-left font-extrabold text-[11px] text-[#1C232B] sticky left-0 bg-[#FFF7ED] z-10 border-r border-orange-200">
+                                                          <tr className="bg-slate-50 border-t-2 border-slate-300">
+                                                            <td className="py-1.5 px-2.5 text-left font-extrabold text-[11px] text-[#1C232B] sticky left-0 bg-slate-50 z-10 border-r border-slate-200">
                                                               Team Best Ball
                                                             </td>
                                                             {tr.holes.map((ch) => (
                                                               <td
                                                                 key={ch.holeNumber}
-                                                                className="py-1.5 px-1 border-r border-orange-100 font-mono"
+                                                                className="py-1.5 px-1 border-r border-slate-200/70 font-mono"
                                                               >
                                                                 <div className="flex justify-center">
                                                                   <GolfScoreShape
@@ -4162,7 +4158,7 @@ Return JSON with:
                                                   </div>
                                                   <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 px-1">
                                                     <span>
-                                                      <strong className="text-[#FF5500]">★ Orange Cell</strong> = Counted Ball
+                                                      <strong className="text-[#1C232B]">White</strong> = Counted Ball (dimmed = not counted)
                                                     </span>
                                                     <span>
                                                       <strong className="text-emerald-700">Circle</strong> = Birdie/Eagle
