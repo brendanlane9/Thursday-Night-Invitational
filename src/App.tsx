@@ -1984,7 +1984,7 @@ export default function App() {
     if (db && user) {
       const batch = writeBatch(db);
       roundDocs.forEach((rd) => {
-        batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'player_rounds', rd.id), rd);
+        batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'player_rounds', rd.id), stripUndefined(rd));
       });
       await batch.commit();
     }
@@ -2258,12 +2258,25 @@ Return JSON with:
     setViewingSeasonId(nextSeasonId);
   };
 
+  const stripUndefined = (val) => {
+    if (Array.isArray(val)) return val.map((v) => (v === undefined ? null : stripUndefined(v)));
+    if (val && typeof val === 'object') {
+      const out = {};
+      Object.entries(val).forEach(([k, v]) => {
+        if (v !== undefined) out[k] = stripUndefined(v);
+      });
+      return out;
+    }
+    return val;
+  };
+
   const handleSaveScheduleConfig = async (nextSchedule) => {
-    setSchedule(nextSchedule);
+    const cleanSchedule = stripUndefined(nextSchedule);
+    setSchedule(cleanSchedule);
     if (db && user) {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'league_config', viewingSeasonId),
-        { schedule: nextSchedule, updatedAt: Date.now() },
+        { schedule: cleanSchedule, updatedAt: Date.now() },
         { merge: true }
       );
     }
@@ -2274,43 +2287,51 @@ Return JSON with:
 
   const handleImportScheduleData = async () => {
     if (!isAdminUnlocked || !scheduleImportText.trim()) return;
+    let parsed;
     try {
-      const parsed = JSON.parse(scheduleImportText.trim());
-      if (parsed?.source !== 'trackman_schedule' || !Array.isArray(parsed.rounds) || parsed.rounds.length === 0) {
-        triggerToast('Invalid JSON. Use the TrackMan Schedule Sync bookmarklet on the Round(s) tab.', 'error');
-        return;
-      }
-      const byWeek = new Map(parsed.rounds.map((r) => [Number(r.weekNumber), r]));
-      const nextSchedule = schedule.map((wk) => {
-        const rd = byWeek.get(Number(wk.weekNumber));
-        if (!rd) return wk;
-        const courseChanged =
-          rd.courseName &&
-          rd.courseName.trim().toLowerCase() !== String(wk.courseName || '').trim().toLowerCase();
-        return {
-          ...wk,
-          playDate: rd.playDate || wk.playDate,
-          courseName: rd.courseName || wk.courseName,
-          nineLabel: rd.nineLabel || wk.nineLabel,
-          teeName: rd.teeName || wk.teeName,
-          gimmieDistance: rd.gimmieDistance || wk.gimmieDistance,
-          wind: rd.wind || wk.wind,
-          fairwayFirmness: rd.fairwayFirmness || wk.fairwayFirmness,
-          greenFirmness: rd.greenFirmness || wk.greenFirmness,
-          greenStimp: rd.greenStimp || wk.greenStimp,
-          pinLocation: rd.pinLocation || wk.pinLocation,
-          ctpHole:
-            wk.stage === 'REGULAR' && rd.ctpHole !== '' && rd.ctpHole != null
-              ? Number(rd.ctpHole)
-              : wk.ctpHole,
-          holesVerifiedFromUpload: courseChanged ? false : wk.holesVerifiedFromUpload,
-        };
-      });
+      parsed = JSON.parse(scheduleImportText.trim());
+    } catch {
+      triggerToast('Could not parse Schedule JSON. Make sure you copied the full output.', 'error');
+      return;
+    }
+    if (parsed?.source !== 'trackman_schedule' || !Array.isArray(parsed.rounds) || parsed.rounds.length === 0) {
+      triggerToast('Invalid JSON. Use the TrackMan Schedule Sync bookmarklet on the Round(s) tab.', 'error');
+      return;
+    }
+    const byWeek = new Map(parsed.rounds.map((r) => [Number(r.weekNumber), r]));
+    const nextSchedule = schedule.map((wk) => {
+      const rd = byWeek.get(Number(wk.weekNumber));
+      if (!rd) return wk;
+      const courseChanged =
+        rd.courseName &&
+        rd.courseName.trim().toLowerCase() !== String(wk.courseName || '').trim().toLowerCase();
+      const rawNine = String(rd.nineLabel || '').trim();
+      const cleanNine = rawNine === '18' ? '18 Holes' : rawNine || wk.nineLabel || 'Back 9';
+      return {
+        ...wk,
+        playDate: rd.playDate || wk.playDate || '',
+        courseName: rd.courseName || wk.courseName || '',
+        nineLabel: cleanNine,
+        teeName: rd.teeName || wk.teeName || '',
+        gimmieDistance: rd.gimmieDistance || wk.gimmieDistance || '8 Feet',
+        wind: rd.wind || wk.wind || 'No Wind',
+        fairwayFirmness: rd.fairwayFirmness || wk.fairwayFirmness || 'Hard',
+        greenFirmness: rd.greenFirmness || wk.greenFirmness || 'Medium',
+        greenStimp: rd.greenStimp || wk.greenStimp || '9',
+        pinLocation: rd.pinLocation || wk.pinLocation || 'Easy',
+        ctpHole:
+          wk.stage === 'REGULAR' && rd.ctpHole !== '' && rd.ctpHole != null
+            ? Number(rd.ctpHole)
+            : (wk.ctpHole ?? ''),
+        holesVerifiedFromUpload: courseChanged ? false : Boolean(wk.holesVerifiedFromUpload),
+      };
+    });
+    try {
       await handleSaveScheduleConfig(nextSchedule);
       setScheduleImportText('');
       triggerToast(`Synced ${parsed.rounds.length} round(s) from TrackMan Schedule!`);
-    } catch {
-      triggerToast('Could not parse Schedule JSON. Make sure you copied the full output.', 'error');
+    } catch (err) {
+      triggerToast(`Updated locally, but cloud save failed: ${err?.message || 'Unknown error'}`, 'error');
     }
   };
 
@@ -2559,11 +2580,12 @@ Return JSON with:
       }
 
       if (schedChanged) {
-        setSchedule(updatedSched);
+        const cleanSched = stripUndefined(updatedSched);
+        setSchedule(cleanSched);
         if (db && user) {
           await setDoc(
             doc(db, 'artifacts', appId, 'public', 'data', 'league_config', seasonsMeta.activeSeasonId),
-            { schedule: updatedSched, updatedAt: Date.now() },
+            { schedule: cleanSched, updatedAt: Date.now() },
             { merge: true }
           );
         }
@@ -3548,10 +3570,10 @@ Return JSON with:
             <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto max-w-full">
               {[
                 { id: 'standings', label: 'Standings & Scores', icon: Trophy },
-                { id: 'upload', label: 'Upload', icon: Upload },
                 { id: 'schedule', label: 'Schedule', icon: Calendar },
                 { id: 'stats', label: 'Player Stats', icon: BarChart3 },
                 { id: 'rules', label: 'Rules & Payouts', icon: BookOpen },
+                { id: 'upload', label: 'Upload', icon: Upload },
                 { id: 'commissioner', label: 'Commissioner Settings', icon: Settings, iconOnly: true },
               ].map((tab) => {
                 const Icon = tab.icon;
