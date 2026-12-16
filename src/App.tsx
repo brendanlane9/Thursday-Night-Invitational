@@ -3839,8 +3839,33 @@ Return JSON with:
            ================================================================ */}
         {activeTab === 'standings' && (
           <div className="space-y-4">
+            {/* Quick Section Jump Bar */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'standings-section', label: 'Standings' },
+                { id: 'side-action-section', label: `Week ${selectedWeekView} Side Action` },
+                { id: 'playoffs-section', label: 'Playoff Bracket' },
+                ...(finalIndividualsState.entries.length > 0
+                  ? [{ id: 'individuals-section', label: 'Final Individuals' }]
+                  : []),
+              ].map((sec) => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById(sec.id)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-[#FF5500] hover:text-[#FF5500] text-xs font-bold text-[#1C232B] shadow-2xs transition"
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </div>
+
             {/* 1. SEASON STANDINGS TABLE (CLICK ANY TEAM OR WEEK CELL TO DRILL IN) */}
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div id="standings-section" className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
               <div className="px-4 py-3 border-b border-slate-200 bg-[#1C232B] text-white flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <CrossedClubsIcon className="w-4 h-4 text-[#FF922B]" />
@@ -3967,10 +3992,13 @@ Return JSON with:
                               >
                                 {val === 'PARTIAL' ? (
                                   <span
-                                    className="inline-block min-w-[28px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold cursor-help"
-                                    title={`Waiting on ${partialInfo?.missingPartner || 'partner'}`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold cursor-help"
+                                    title={`1 of 2 played — waiting on ${partialInfo?.missingPartner || 'partner'}`}
                                   >
-                                    {formatToPar(partialInfo?.toPar ?? 0, scoreNotation)}*
+                                    <span>{formatToPar(partialInfo?.toPar ?? 0, scoreNotation)}</span>
+                                    <span className="text-[9px] font-extrabold px-1 rounded bg-amber-200/80 text-amber-900">
+                                      1/2
+                                    </span>
                                   </span>
                                 ) : val !== undefined ? (
                                   <span
@@ -4220,7 +4248,7 @@ Return JSON with:
             {/* 3. WEEKLY INDIVIDUAL NET & CLOSEST TO PIN + PLAYOFF BRACKET */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* Individual Net & CTP */}
-              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+              <div id="side-action-section" className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-extrabold text-[#1C232B]">
@@ -4322,7 +4350,7 @@ Return JSON with:
               </div>
 
               {/* Top-8 Playoff Bracket */}
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+              <div id="playoffs-section" className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
                   <h3 className="text-sm font-extrabold text-[#1C232B]">
                     Playoff Bracket (Weeks 8–10)
@@ -4486,7 +4514,7 @@ Return JSON with:
 
             {/* 4. FINAL INDIVIDUALS TOURNAMENT STANDINGS (SHOWN WHEN PLAYERS ARE MARKED IN BY COMMISSIONER) */}
             {finalIndividualsState.entries.length > 0 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div id="individuals-section" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
                   <div>
                     <h3 className="text-sm sm:text-base font-extrabold text-[#1C232B]">
@@ -4640,22 +4668,21 @@ Return JSON with:
                 </div>
               </div>
 
+              <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-bold text-[#1C232B]">Standard Conditions:</span>
+                <span>Easy Pins • No Wind • 8ft Gimmie • Hard Fairway • Medium Green • Stimp 9</span>
+              </div>
               <div className="overflow-x-auto md:max-h-[72vh] md:overflow-auto">
-                <table className="w-full text-left border-collapse min-w-[920px] text-xs">
+                <table className="w-full text-left border-collapse min-w-[640px] text-xs">
                   <thead>
                     <tr className="bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                       <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Week</th>
                       <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Date</th>
                       <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Course</th>
                       <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Par 3 Challenge</th>
-                      <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Front/Back</th>
+                      <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Holes</th>
                       <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Tee</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Pin Location</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Wind</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Gimmie</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Fairway</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Green</th>
-                      <th className="py-2 px-2.5 text-center md:sticky md:top-0 md:z-20 bg-slate-100">Stimp</th>
+                      <th className="py-2 px-2.5 md:sticky md:top-0 md:z-20 bg-slate-100">Conditions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -4714,23 +4741,29 @@ Return JSON with:
                           <td className="py-3 px-3 font-semibold text-slate-700">
                             {wk.teeName}
                           </td>
-                          <td className="py-3 px-3 text-center text-slate-700">
-                            {wk.pinLocation || (isPlayoff ? 'Medium' : 'Easy')}
-                          </td>
-                          <td className="py-3 px-3 text-center text-slate-700">
-                            {wk.wind || 'None'}
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700">
-                            {wk.gimmieDistance || '8 Feet'}
-                          </td>
-                          <td className="py-3 px-3 text-center text-slate-700">
-                            {wk.fairwayFirmness || 'Hard'}
-                          </td>
-                          <td className="py-3 px-3 text-center text-slate-700">
-                            {wk.greenFirmness || 'Medium'}
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono font-bold text-[#1C232B]">
-                            {wk.greenStimp || '9'}
+                          <td className="py-3 px-3">
+                            {(() => {
+                              const diffs = [];
+                              const pin = wk.pinLocation || 'Easy';
+                              const wind = wk.wind || 'No Wind';
+                              const gimmie = wk.gimmieDistance || '8 Feet';
+                              const fw = wk.fairwayFirmness || 'Hard';
+                              const gr = wk.greenFirmness || 'Medium';
+                              const stimp = String(wk.greenStimp || '9');
+                              if (pin !== 'Easy') diffs.push(`${pin} Pins`);
+                              if (!/^no\s*wind$|^none$/i.test(wind)) diffs.push(wind);
+                              if (!/^8\s*(feet|ft)$/i.test(gimmie)) diffs.push(`${gimmie} Gimmie`);
+                              if (fw !== 'Hard') diffs.push(`${fw} FW`);
+                              if (gr !== 'Medium') diffs.push(`${gr} Grn`);
+                              if (stimp !== '9') diffs.push(`Stimp ${stimp}`);
+                              return diffs.length > 0 ? (
+                                <span className="inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-[11px]">
+                                  {diffs.join(' • ')}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">Standard</span>
+                              );
+                            })()}
                           </td>
                         </tr>
                       );
